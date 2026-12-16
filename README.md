@@ -1,8 +1,20 @@
 # framecheck-a11y
 
-Deterministic visual regression and WCAG accessibility auditing CLI powered by headless Chromium, `pixelmatch`, `pngjs`, and `@axe-core/playwright`.
+A fast, configurable CLI tool to audit web interfaces and frames for deterministic visual regression and accessibility (`a11y`) issues, powered by headless Chromium, `pixelmatch`, `pngjs`, and `@axe-core/playwright`.
 
-## Quickstart
+## Quick Start
+
+Run directly without installing:
+```bash
+npx github:samarthsharma241-cloud/framecheck-a11y
+```
+
+Or install globally:
+```bash
+npm install -g github:samarthsharma241-cloud/framecheck-a11y
+```
+
+## Setup & Usage
 
 1. Install Playwright's Chromium binary (if not already installed):
 
