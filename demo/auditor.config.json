@@ -1,0 +1,10 @@
+{
+  "urls": ["http://127.0.0.1:3000/"],
+  "viewports": [
+    { "name": "desktop", "width": 1280, "height": 800 },
+    { "name": "mobile", "width": 390, "height": 844 }
+  ],
+  "mask": [".ad", ".timestamp"],
+  "threshold": 0.01,
+  "axeAllowlist": []
+}

@@ -1,0 +1,36 @@
+{
+  "name": "framecheck-a11y",
+  "version": "1.0.0",
+  "description": "Deterministic visual regression and accessibility auditing CLI powered by headless Chromium, pixelmatch, and axe-core.",
+  "type": "module",
+  "bin": {
+    "framecheck-a11y": "./bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "visual-regression",
+    "accessibility",
+    "a11y",
+    "playwright",
+    "axe-core",
+    "pixelmatch",
+    "cli"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "pixelmatch": "^6.0.0",
+    "playwright": "^1.49.0",
+    "pngjs": "^7.0.0"
+  }
+}

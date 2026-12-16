@@ -1,0 +1,120 @@
+name: FrameCheck A11y Audit
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Run FrameCheck A11y
+        id: framecheck
+        shell: bash
+        run: |
+          set +e
+          npx framecheck-a11y
+          EXIT_CODE=$?
+          set -e
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload HTML Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: framecheck-a11y-report
+          path: .framecheck/report.html
+          if-no-files-found: warn
+
+      - name: Post or Update Sticky PR Comment
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const marker = '<!-- framecheck-a11y-report -->';
+            const exitCode = Number('${{ steps.framecheck.outputs.exit_code }}' || '1');
+
+            const exitMeanings = {
+              0: '0 — Passed (Visual diffs within threshold & 0 non-allowlisted a11y violations)',
+              1: '1 — Visual Regression (Pixel diff exceeded threshold; 0 a11y violations)',
+              2: '2 — Accessibility Violation (Non-allowlisted axe-core violations detected)',
+            };
+
+            let body = `${marker}\n## FrameCheck A11y Audit\n\n`;
+            body += `**Exit Code:** \`${exitMeanings[exitCode] || exitCode}\`\n\n`;
+
+            if (fs.existsSync('.framecheck/audit-results.json')) {
+              const data = JSON.parse(fs.readFileSync('.framecheck/audit-results.json', 'utf8'));
+              const { a11yCounts, maxDiffRatio, threshold } = data.summary;
+
+              body += `### Accessibility Violations by Severity\n\n`;
+              body += `| Critical | Serious | Moderate | Minor | Total |\n`;
+              body += `| :---: | :---: | :---: | :---: | :---: |\n`;
+              body += `| ${a11yCounts.critical} | ${a11yCounts.serious} | ${a11yCounts.moderate} | ${a11yCounts.minor} | **${a11yCounts.total}** |\n\n`;
+
+              body += `### Visual Diff Summary (Threshold: ${(threshold * 100).toFixed(2)}%, Max: ${(maxDiffRatio * 100).toFixed(3)}%)\n\n`;
+              body += `| URL | Viewport | Visual Diff % | Status | A11y Issues |\n`;
+              body += `| :--- | :--- | :---: | :---: | :---: |\n`;
+
+              for (const r of data.results) {
+                const pct = `${(r.visual.diffRatio * 100).toFixed(3)}%`;
+                const status = r.visual.passed ? 'Pass' : 'Fail';
+                body += `| ${r.url} | ${r.viewport.name} (${r.viewport.width}x${r.viewport.height}) | ${pct} | ${status} | ${r.accessibility.violationCount} |\n`;
+              }
+              body += `\n`;
+            } else {
+              body += `> \`audit-results.json\` was not generated. Check the workflow logs for errors.\n\n`;
+            }
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            body += `### Report Download\n`;
+            body += `Download the standalone interactive HTML report (**\`framecheck-a11y-report\`**) from the [GitHub Actions run artifacts](${runUrl}).\n`;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+
+            const existing = comments.find(
+              (c) => c.user.type === 'Bot' && c.body && c.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Enforce Audit Exit Code
+        if: steps.framecheck.outputs.exit_code != '0'
+        run: exit "${{ steps.framecheck.outputs.exit_code }}"
